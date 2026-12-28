@@ -2,6 +2,18 @@
 
 Compare recent charged fee percentiles with the ledger base fee in stroops. Historical observations cannot predict inclusion or Soroban resource fees.
 
+## Check a fee spike
+
+[Try the interactive demo](https://lumenledgerops.github.io/.github/#demo/fee-window) · [Contributor task](https://github.com/LumenLedgerOps/fee-window/issues/1)
+
+At a ceiling of 1,000 stroops, p99 exceeds the limit by 400. The CLI returns status 2 to signal that breach.
+
+Choose **Download JSON** in the demo. From this repository, run the following with the downloaded file in your current directory. This example uses synthetic records and requires only Python 3.11 or newer.
+
+```sh
+python3 report.py --ceiling 1000 < fee-window-demo.snapshot.json
+```
+
 ## Install the preview
 
 From a source checkout on Python 3.11 or newer, run these commands in a virtual environment. The installed command has no runtime dependencies beyond Python.
