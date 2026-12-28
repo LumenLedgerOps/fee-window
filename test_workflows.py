@@ -58,6 +58,101 @@ class WorkflowTests(unittest.TestCase):
             expected,
         )
 
+    def test_sustained_p90_uses_deduplicated_history_and_flushes_end_run(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        result = self.cli(
+            "--history", "--sustained-p90", "220", "--min-ledgers", "2"
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(
+            json.loads(result.stdout)["sustained_p90"],
+            {
+                "ceiling": 220,
+                "min_ledgers": 2,
+                "runs": [
+                    {
+                        "start_ledger": 10,
+                        "end_ledger": 11,
+                        "length": 2,
+                        "peak_p90": 260,
+                    }
+                ],
+            },
+        )
+
+    def test_sustained_p90_splits_on_missing_gaps_and_threshold(self):
+        def observation(ledger, p90):
+            distribution = {"p90": str(p90)} if p90 is not None else {"p50": "100"}
+            return {
+                "last_ledger": str(ledger),
+                "last_ledger_base_fee": "100",
+                "fee_charged": distribution,
+            }
+
+        self.data = [
+            observation(8, 270),
+            observation(2, 230),
+            observation(3, 240),
+            observation(4, 220),
+            observation(5, 230),
+            observation(6, 250),
+            observation(7, None),
+            observation(10, 280),
+            observation(11, 180),
+        ]
+        result = self.cli(
+            "--history", "--sustained-p90", "220", "--min-ledgers", "2"
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(
+            json.loads(result.stdout)["sustained_p90"]["runs"],
+            [
+                {
+                    "start_ledger": 2,
+                    "end_ledger": 3,
+                    "length": 2,
+                    "peak_p90": 240,
+                },
+                {
+                    "start_ledger": 5,
+                    "end_ledger": 6,
+                    "length": 2,
+                    "peak_p90": 250,
+                },
+            ],
+        )
+
+    def test_sustained_p90_without_run_exits_zero(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        result = self.cli(
+            "--history", "--sustained-p90", "300", "--min-ledgers", "2"
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(
+            json.loads(result.stdout)["sustained_p90"]["runs"], []
+        )
+
+    def test_sustained_p90_rejects_conflicting_duplicate(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        self.data[-1]["fee_charged"]["p90"] = "231"
+        result = self.cli(
+            "--history", "--sustained-p90", "220", "--min-ledgers", "2"
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse(result.stdout)
+        self.assertIn("conflicting fee_stats", result.stderr)
+
+    def test_sustained_p90_options_require_history_and_both_values(self):
+        for options in (
+            ("--sustained-p90", "220", "--min-ledgers", "2"),
+            ("--history", "--sustained-p90", "220"),
+            ("--history", "--sustained-p90", "220", "--min-ledgers", "0"),
+        ):
+            result = self.cli(*options)
+            with self.subTest(options=options):
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stdout)
+
     def test_conflicting_duplicate_history_observation(self):
         self.data = json.loads(Path("fee-history.json").read_text())
         self.data[-1]["fee_charged"]["p90"] = "231"
