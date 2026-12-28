@@ -1,12 +1,8 @@
 # Contributing to fee-window
 
-## Add a ledger-ordered fee history report
+## Find an open task
 
-Operators comparing many snapshots need to see when fees changed. Accept a local sequence of raw fee_stats responses in a separate history mode.
-
-Order by numeric last_ledger. Detect conflicting duplicate observations. Preserve missing percentiles as gaps. Test an out-of-order sequence with a base fee change and prove adjacent deltas match compare().
-
-Check [open issues](https://github.com/LumenLedgerOps/fee-window/issues) for current work. Other use cases are welcome.
+Browse [open issues](https://github.com/LumenLedgerOps/fee-window/issues). Check for linked pull requests and recent discussion before starting. If you plan to work on an issue, describe your approach there so contributors can coordinate. To suggest a new feature, include a concrete Stellar workflow and a small synthetic example.
 
 ## Reproduce a problem
 
@@ -23,7 +19,7 @@ python3 -m unittest -v
 python3 report.py < example.json
 ```
 
-[Try the demo](https://lumenledgerops.github.io/.github/#demo/fee-window) and compare it with the [first example in the README](README.md). See [issue #1](https://github.com/LumenLedgerOps/fee-window/issues/1) for the task status and discussion. If you plan to work on it, share your approach there so other contributors can coordinate.
+[Try the demo](https://lumenledgerops.github.io/.github/#demo/fee-window) and compare it with the [first example in the README](README.md).
 
 ## Submit a change
 

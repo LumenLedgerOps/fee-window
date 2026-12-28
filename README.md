@@ -4,7 +4,7 @@ Compare recent charged fee percentiles with the ledger base fee in stroops. Hist
 
 ## Check a fee spike
 
-[Try the interactive demo](https://lumenledgerops.github.io/.github/#demo/fee-window) · [Contributor task](https://github.com/LumenLedgerOps/fee-window/issues/1)
+[Try the interactive demo](https://lumenledgerops.github.io/.github/#demo/fee-window) · [Open issues](https://github.com/LumenLedgerOps/fee-window/issues)
 
 At a ceiling of 1,000 stroops, p99 exceeds the limit by 400. The CLI returns status 2 to signal that breach.
 
