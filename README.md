@@ -2,34 +2,63 @@
 
 Compare recent charged fee percentiles with the ledger base fee in stroops. Historical observations cannot predict inclusion or Soroban resource fees.
 
-## Run
+## Try it offline
 
-Use Python 3.11 or newer. No installation or keys are needed.
+Use Python 3.11 or newer with the standard library. Run from the repository root. The sample identifiers are synthetic.
 
 ```sh
 python3 report.py < example.json
-python3 report.py --testnet
-python3 -m unittest
 ```
-
-The live command reads a single response from [fee_stats](https://horizon-testnet.stellar.org/fee_stats).
-For offline analysis pipe a Horizon JSON response into standard input.
-Use a single network and avoid overlapping records. No pagination or deduplication is performed.
-
-## Example output
 
 ```json
 {
   "p90": {
-    "charged": 205,
-    "above_base": 105
+    "above_base": 105,
+    "charged": 205
   }
 }
 ```
 
-## Contributing
+## Compare fee snapshots with changing base fees
 
-Include a minimal synthetic Horizon fixture and a regression test with each behavior change.
-Keep tests offline and avoid including private customer data.
+```sh
+python3 report.py --baseline example.json < workflow.json
+```
 
-Licensed under Apache-2.0.
+The p90 charged value rises from 205 to 260 stroops while the base rises from 100 to 120. The charged delta is 55 and the above-base delta is 35. New percentiles appear in only_after.
+
+```json
+{
+  "delta": {
+    "p90": {
+      "above_base": 35,
+      "charged": 55
+    }
+  },
+  "only_after": [
+    "p50",
+    "p99"
+  ],
+  "only_before": []
+}
+```
+
+Use raw fee_stats snapshots from the same network. The caller supplies chronological order. At least one of p50, p90 and p99 must overlap. The comparison subtracts the earlier value from the later one. Negative changes are valid. This is descriptive and cannot forecast inclusion.
+
+## Read Stellar Testnet
+
+```sh
+python3 report.py --testnet
+```
+
+[Inspect the raw Horizon response](https://horizon-testnet.stellar.org/fee_stats). The offline command expects the same JSON structure. Save the raw response to replay an observation later. Report output has a different structure.
+
+The live query returns a single fee distribution.
+
+The CLI writes JSON to stdout. Input and network errors return status 1 with a diagnostic on stderr. Invalid command options return status 2. The tool reads public data and never needs a wallet or signing key.
+
+## Development
+
+Run `python3 -m unittest -v` for the offline suite. See [contributing](CONTRIBUTING.md) for a project idea and how to report an unexpected result.
+
+Licensed under [Apache-2.0](LICENSE).
