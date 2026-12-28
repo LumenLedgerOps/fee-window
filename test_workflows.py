@@ -34,6 +34,43 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(output["delta"]["p90"], {"charged": 55, "above_base": 35})
         self.assertEqual(output["only_after"], ["p50", "p99"])
 
+    def test_ledger_ordered_history_and_adjacent_deltas(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        expected = report.analyze_history(self.data)
+        entries = expected["history"]
+        self.assertEqual([entry["last_ledger"] for entry in entries], [9, 10, 11])
+        self.assertIsNone(entries[0]["change"])
+        self.assertNotIn("p99", entries[0]["percentiles"])
+        self.assertNotIn("p50", entries[1]["percentiles"])
+        for before, after in zip(entries, entries[1:]):
+            self.assertEqual(
+                after["change"],
+                report.compare(before["percentiles"], after["percentiles"]),
+            )
+        self.assertEqual(
+            entries[1]["change"]["delta"]["p90"],
+            {"charged": 25, "above_base": 15},
+        )
+        self.assertEqual(entries[1]["change"]["only_before"], ["p50"])
+        self.assertEqual(entries[1]["change"]["only_after"], ["p99"])
+        self.assertEqual(
+            json.loads(self.cli("--history").stdout),
+            expected,
+        )
+
+    def test_conflicting_duplicate_history_observation(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        self.data[-1]["fee_charged"]["p90"] = "231"
+        with self.assertRaisesRegex(ValueError, "conflicting fee_stats"):
+            report.analyze_history(self.data)
+
+    def test_conflicting_unreported_percentile_in_history(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        self.data[2]["fee_charged"]["p75"] = "220"
+        self.data[3]["fee_charged"]["p75"] = "221"
+        with self.assertRaisesRegex(ValueError, "conflicting fee_stats"):
+            report.analyze_history(self.data)
+
     def test_percentile_validation(self):
         for values in ({"p50": "500", "p99": "200"}, {}, {"p90": -1}, {"p90": 2.3}):
             self.data["fee_charged"] = values

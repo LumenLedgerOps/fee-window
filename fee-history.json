@@ -1,0 +1,35 @@
+[
+  {
+    "last_ledger": "11",
+    "last_ledger_base_fee": "120",
+    "fee_charged": {
+      "p50": "120",
+      "p90": "260",
+      "p99": "500"
+    }
+  },
+  {
+    "last_ledger": "9",
+    "last_ledger_base_fee": "100",
+    "fee_charged": {
+      "p50": "100",
+      "p90": "205"
+    }
+  },
+  {
+    "last_ledger": "10",
+    "last_ledger_base_fee": "110",
+    "fee_charged": {
+      "p90": "230",
+      "p99": "300"
+    }
+  },
+  {
+    "last_ledger": "10",
+    "last_ledger_base_fee": "110",
+    "fee_charged": {
+      "p90": "230",
+      "p99": "300"
+    }
+  }
+]

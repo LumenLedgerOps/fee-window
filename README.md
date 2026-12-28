@@ -92,6 +92,63 @@ The p90 charged value rises from 205 to 260 stroops while the base rises from 10
 
 Use raw fee_stats snapshots from the same network. The caller supplies chronological order. At least one of p50, p90 and p99 must overlap. The comparison subtracts the earlier value from the later one. Negative changes are valid. This is descriptive and cannot forecast inclusion.
 
+## Review a local fee history
+
+Pass an array of raw fee_stats responses on stdin with `--history`. Observations are ordered by numeric `last_ledger`; identical observations for one ledger are collapsed, while conflicting fee distributions for the same ledger are rejected. Each entry retains only percentiles present in that snapshot. Adjacent `change` objects use the same `compare()` semantics as the baseline mode, including `only_before` and `only_after` when a percentile is missing on one side.
+
+```sh
+python3 report.py --history < fee-history.json
+```
+
+The fixture is intentionally out of order and repeats ledger 10. Its base fee changes from 100 to 110 to 120 stroops. Between ledgers 9 and 10, p90 rises by 25 charged stroops and 15 above-base stroops; p50 is absent at ledger 10 and p99 first appears there.
+
+```json
+{
+  "history": [
+    {
+      "last_ledger": 9,
+      "percentiles": {
+        "p50": {"charged": 100, "above_base": 0},
+        "p90": {"charged": 205, "above_base": 105}
+      },
+      "change": null
+    },
+    {
+      "last_ledger": 10,
+      "percentiles": {
+        "p90": {"charged": 230, "above_base": 120},
+        "p99": {"charged": 300, "above_base": 190}
+      },
+      "change": {
+        "delta": {
+          "p90": {"charged": 25, "above_base": 15}
+        },
+        "only_before": ["p50"],
+        "only_after": ["p99"]
+      }
+    },
+    {
+      "last_ledger": 11,
+      "percentiles": {
+        "p50": {"charged": 120, "above_base": 0},
+        "p90": {"charged": 260, "above_base": 140},
+        "p99": {"charged": 500, "above_base": 380}
+      },
+      "change": {
+        "delta": {
+          "p90": {"charged": 30, "above_base": 20},
+          "p99": {"charged": 200, "above_base": 190}
+        },
+        "only_before": [],
+        "only_after": ["p50"]
+      }
+    }
+  ]
+}
+```
+
+History mode is local-only and cannot be combined with `--baseline`, `--ceiling` or a network option. Without `--history`, the existing single-snapshot and baseline behavior is unchanged.
+
 ## Read Stellar Testnet
 
 ```sh
