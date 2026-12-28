@@ -18,6 +18,14 @@ The last command should produce no differences. Use a fresh filename for each ca
 
 Use `--mainnet` for read-only access to the public Stellar network. Without a network option the command reads stdin. Snapshots do not record the network, so keep the network name in your filename.
 
+## Check a fee ceiling
+
+```sh
+stellar-fee-window --ceiling 200 < example.json
+```
+
+The example returns status 2 because the p90 charge of 205 exceeds the chosen ceiling by 5 stroops. Equality passes. The report retains each available p50, p90 and p99 and lists only breaches under `excess`. Missing percentiles are excluded. The ceiling applies to charged values, including the base fee. It does not cap transactions or predict fees. Run baseline comparisons separately. A valid report is printed even when the threshold is exceeded.
+
 ## Python integration
 
 ```python

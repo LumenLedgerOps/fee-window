@@ -51,6 +51,19 @@ def compare(before, after):
     }
 
 
+def check_ceiling(percentiles, ceiling):
+    limit = natural(ceiling)
+    return {
+        "ceiling": limit,
+        "percentiles": percentiles,
+        "excess": {
+            key: item["charged"] - limit
+            for key, item in percentiles.items()
+            if item["charged"] > limit
+        },
+    }
+
+
 def fetch(url):
     with urlopen(url, timeout=20) as response:
         return json.load(response)
@@ -58,7 +71,7 @@ def fetch(url):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", action="version", version="%(prog)s 0.1.0")
+    parser.add_argument("--version", action="version", version="%(prog)s 0.2.0")
     parser.add_argument(
         "--save-input", metavar="PATH", help="write replayable input JSON to a new file"
     )
@@ -78,7 +91,16 @@ def main():
         metavar="FILE",
         help="compare against an earlier raw Horizon response",
     )
+    parser.add_argument(
+        "--ceiling",
+        type=natural,
+        metavar="STROOPS",
+        help="exit 2 when a supported charged percentile exceeds the ceiling",
+    )
     args = parser.parse_args()
+    if args.baseline and args.ceiling is not None:
+        parser.error("use --baseline and --ceiling separately")
+
     try:
         endpoint = (
             URL.replace("horizon-testnet.stellar.org", "horizon.stellar.org")
@@ -87,6 +109,8 @@ def main():
         )
         data = fetch(endpoint) if args.testnet or args.mainnet else json.load(sys.stdin)
         result = analyze(data)
+        if args.ceiling is not None:
+            result = check_ceiling(result, args.ceiling)
         if args.baseline:
             with open(args.baseline, encoding="utf-8") as stream:
                 result = compare(analyze(json.load(stream)), result)
@@ -96,7 +120,7 @@ def main():
                 json.dump(data, stream)
                 stream.write("\n")
         print(output)
-        return 0
+        return 2 if args.ceiling is not None and result["excess"] else 0
     except (OSError, KeyError, ValueError, TypeError, ArithmeticError) as error:
         print(f"Cannot process Horizon data: {error}", file=sys.stderr)
         return 1

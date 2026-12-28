@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stellar-fee-window"
-version = "0.1.0"
+version = "0.2.0"
 description = "Compare recent charged fee percentiles with the ledger base fee in stroops."
 readme = "README.md"
 requires-python = ">=3.11"
