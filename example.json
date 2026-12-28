@@ -1,0 +1,7 @@
+{
+  "last_ledger_base_fee": "100",
+  "fee_charged": {
+    "p90": "205",
+    "min": "100"
+  }
+}
