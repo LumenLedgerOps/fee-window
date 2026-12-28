@@ -63,16 +63,21 @@ def analyze_history(data):
         if not ledger:
             raise ValueError("last_ledger must be positive")
         percentiles = analyze(observation)
+        distribution = observation["fee_charged"]
         if ledger in observations:
-            if observations[ledger] != percentiles:
+            previous_percentiles, previous_distribution = observations[ledger]
+            if (
+                previous_percentiles != percentiles
+                or previous_distribution != distribution
+            ):
                 raise ValueError(f"conflicting fee_stats for ledger {ledger}")
             continue
-        observations[ledger] = percentiles
+        observations[ledger] = (percentiles, distribution)
 
     history = []
     previous = None
     for ledger in sorted(observations):
-        current = observations[ledger]
+        current = observations[ledger][0]
         if previous is None:
             change = None
         elif previous.keys() & current.keys():

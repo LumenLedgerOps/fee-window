@@ -64,6 +64,13 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting fee_stats"):
             report.analyze_history(self.data)
 
+    def test_conflicting_unreported_percentile_in_history(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        self.data[2]["fee_charged"]["p75"] = "220"
+        self.data[3]["fee_charged"]["p75"] = "221"
+        with self.assertRaisesRegex(ValueError, "conflicting fee_stats"):
+            report.analyze_history(self.data)
+
     def test_percentile_validation(self):
         for values in ({"p50": "500", "p99": "200"}, {}, {"p90": -1}, {"p90": 2.3}):
             self.data["fee_charged"] = values
