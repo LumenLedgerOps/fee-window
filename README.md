@@ -2,6 +2,33 @@
 
 Compare recent charged fee percentiles with the ledger base fee in stroops. Historical observations cannot predict inclusion or Soroban resource fees.
 
+## Install the preview
+
+From a source checkout on Python 3.11 or newer, run these commands in a virtual environment. The installed command has no runtime dependencies beyond Python.
+
+```sh
+python -m pip install .
+stellar-fee-window --version
+stellar-fee-window --testnet --save-input testnet.snapshot.json > first.json
+stellar-fee-window < testnet.snapshot.json > replay.json
+diff -u first.json replay.json
+```
+
+The last command should produce no differences. Use a fresh filename for each capture. The CLI refuses to replace an existing snapshot. A snapshot contains the input to the analysis, including any identifiers in the response. Keep it private when processing customer data.
+
+Use `--mainnet` for read-only access to the public Stellar network. Without a network option the command reads stdin. Snapshots do not record the network, so keep the network name in your filename.
+
+## Python integration
+
+```python
+import json
+from pathlib import Path
+from stellar_fee_window import analyze
+
+snapshot = json.loads(Path("testnet.snapshot.json").read_text())
+print(analyze(snapshot))
+```
+
 ## Try it offline
 
 Use Python 3.11 or newer with the standard library. Run from the repository root. The sample identifiers are synthetic.

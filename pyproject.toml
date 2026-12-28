@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stellar-fee-window"
+version = "0.1.0"
+description = "Compare recent charged fee percentiles with the ledger base fee in stroops."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+
+[project.scripts]
+stellar-fee-window = "stellar_fee_window:main"
+
+[project.urls]
+Repository = "https://github.com/LumenLedgerOps/fee-window"
+Issues = "https://github.com/LumenLedgerOps/fee-window/issues"
+
+[tool.setuptools]
+py-modules = ["stellar_fee_window"]
