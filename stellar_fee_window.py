@@ -51,6 +51,45 @@ def compare(before, after):
     }
 
 
+def analyze_history(data):
+    if not isinstance(data, list) or not data:
+        raise ValueError("expected a non-empty array of fee_stats observations")
+
+    observations = {}
+    for observation in data:
+        if not isinstance(observation, dict):
+            raise ValueError("expected fee_stats observations to be objects")
+        ledger = natural(observation["last_ledger"])
+        if not ledger:
+            raise ValueError("last_ledger must be positive")
+        percentiles = analyze(observation)
+        if ledger in observations:
+            if observations[ledger] != percentiles:
+                raise ValueError(f"conflicting fee_stats for ledger {ledger}")
+            continue
+        observations[ledger] = percentiles
+
+    history = []
+    previous = None
+    for ledger in sorted(observations):
+        current = observations[ledger]
+        if previous is None:
+            change = None
+        elif previous.keys() & current.keys():
+            change = compare(previous, current)
+        else:
+            change = {
+                "delta": {},
+                "only_before": sorted(previous),
+                "only_after": sorted(current),
+            }
+        history.append(
+            {"last_ledger": ledger, "percentiles": current, "change": change}
+        )
+        previous = current
+    return {"history": history}
+
+
 def check_ceiling(percentiles, ceiling):
     limit = natural(ceiling)
     return {
@@ -92,6 +131,11 @@ def main():
         help="compare against an earlier raw Horizon response",
     )
     parser.add_argument(
+        "--history",
+        action="store_true",
+        help="read a local array of fee_stats responses and report ledger-ordered changes",
+    )
+    parser.add_argument(
         "--ceiling",
         type=natural,
         metavar="STROOPS",
@@ -100,6 +144,13 @@ def main():
     args = parser.parse_args()
     if args.baseline and args.ceiling is not None:
         parser.error("use --baseline and --ceiling separately")
+    if args.history and (
+        args.testnet
+        or args.mainnet
+        or args.baseline
+        or args.ceiling is not None
+    ):
+        parser.error("--history uses local input and cannot be combined with these options")
 
     try:
         endpoint = (
@@ -107,8 +158,12 @@ def main():
             if args.mainnet
             else URL
         )
-        data = fetch(endpoint) if args.testnet or args.mainnet else json.load(sys.stdin)
-        result = analyze(data)
+        data = (
+            json.load(sys.stdin)
+            if args.history or not (args.testnet or args.mainnet)
+            else fetch(endpoint)
+        )
+        result = analyze_history(data) if args.history else analyze(data)
         if args.ceiling is not None:
             result = check_ceiling(result, args.ceiling)
         if args.baseline:
