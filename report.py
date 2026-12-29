@@ -6,6 +6,7 @@ from stellar_fee_window import (
     analyze_history,
     compare,
     fetch,
+    history_csv,
     main,
     natural,
 )
@@ -16,6 +17,7 @@ __all__ = [
     "analyze_history",
     "compare",
     "fetch",
+    "history_csv",
     "main",
     "natural",
 ]

@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import subprocess
 import sys
@@ -180,3 +182,42 @@ class WorkflowTests(unittest.TestCase):
         self.data["last_ledger_base_fee"] = "0"
         with self.assertRaises(ValueError):
             report.analyze(self.data)
+
+    def test_history_csv_rows_in_ledger_order(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        result = self.cli("--history", "--csv")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = list(csv.reader(io.StringIO(result.stdout)))
+        self.assertEqual(
+            rows,
+            [
+                ["last_ledger", "p50_charged", "p50_above_base",
+                 "p90_charged", "p90_above_base", "p99_charged", "p99_above_base"],
+                ["9", "100", "0", "205", "105", "", ""],
+                ["10", "", "", "230", "120", "300", "190"],
+                ["11", "120", "0", "260", "140", "500", "380"],
+            ],
+        )
+        # JSON stays the default without --csv.
+        plain = self.cli("--history")
+        self.assertEqual(json.loads(plain.stdout)["history"][0]["last_ledger"], 9)
+
+    def test_history_csv_invalid_input_emits_no_partial_csv(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        self.data[-1]["fee_charged"]["p90"] = "231"  # conflicting duplicate
+        result = self.cli("--history", "--csv")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse(result.stdout)
+
+    def test_history_csv_rejects_other_modes_and_alert_flags(self):
+        self.data = json.loads(Path("fee-history.json").read_text())
+        for options in (
+            ("--csv",),
+            ("--history", "--csv", "--sustained-p90", "220", "--min-ledgers", "2"),
+            ("--history", "--csv", "--ceiling", "300"),
+            ("--history", "--csv", "--testnet"),
+        ):
+            with self.subTest(options=options):
+                result = self.cli(*options)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stdout)

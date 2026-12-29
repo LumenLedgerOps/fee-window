@@ -149,6 +149,19 @@ The fixture is intentionally out of order and repeats ledger 10. Its base fee ch
 
 History mode is local-only and cannot be combined with `--baseline`, `--ceiling` or a network option. Without `--history`, the existing single-snapshot and baseline behavior is unchanged.
 
+Add `--csv` to plain history mode for a spreadsheet-friendly rendering of the same validated, deduplicated history. Columns are `last_ledger`, then charged and above-base stroops for p50, p90 and p99 in that order. A percentile missing from a snapshot leaves both of its cells empty, while a real zero stays `0`. JSON remains the default, and `--csv` is rejected outside plain `--history` mode (for example with `--sustained-p90`).
+
+```sh
+python3 report.py --history --csv < fee-history.json
+```
+
+```csv
+last_ledger,p50_charged,p50_above_base,p90_charged,p90_above_base,p99_charged,p99_above_base
+9,100,0,205,105,,
+10,,,230,120,300,190
+11,120,0,260,140,500,380
+```
+
 ## Alert on sustained p90 fee spikes
 
 Combine `--sustained-p90` with `--min-ledgers` in local history mode. A run contains only consecutive ledger numbers whose p90 is strictly above the ceiling. Missing p90 values, gaps, equality and lower values end a run. Qualifying runs are reported once, including inclusive endpoints, length and peak p90; exit status 2 indicates at least one run.
