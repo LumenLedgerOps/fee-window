@@ -1,6 +1,8 @@
 """Compare recent charged fee percentiles with the ledger base fee in stroops."""
 
 import argparse
+import csv
+import io
 import json
 import sys
 from urllib.request import urlopen
@@ -95,6 +97,32 @@ def analyze_history(data):
     return {"history": history}
 
 
+def history_csv(result):
+    """Render an analyze_history() result as CSV, one row per deduplicated ledger.
+
+    Columns are the ledger number, then charged and above-base stroops for
+    p50, p90 and p99 in that order. A percentile missing from a snapshot
+    leaves both of its cells empty; a real zero stays 0.
+    """
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow(
+        ["last_ledger"]
+        + [
+            f"{key}_{field}"
+            for key in ("p50", "p90", "p99")
+            for field in ("charged", "above_base")
+        ]
+    )
+    for entry in result["history"]:
+        row = [entry["last_ledger"]]
+        for key in ("p50", "p90", "p99"):
+            item = entry["percentiles"].get(key)
+            row += [item["charged"], item["above_base"]] if item else ["", ""]
+        writer.writerow(row)
+    return stream.getvalue()
+
+
 def sustained_p90_runs(history, ceiling, min_ledgers):
     limit = natural(ceiling)
     if type(min_ledgers) is not int or min_ledgers < 1:
@@ -175,6 +203,11 @@ def main():
         help="read a local array of fee_stats responses and report ledger-ordered changes",
     )
     parser.add_argument(
+        "--csv",
+        action="store_true",
+        help="with --history, emit the validated history as CSV instead of JSON",
+    )
+    parser.add_argument(
         "--ceiling",
         type=natural,
         metavar="STROOPS",
@@ -208,6 +241,10 @@ def main():
         parser.error("--sustained-p90 and --min-ledgers must be used together")
     if args.sustained_p90 is not None and not args.history:
         parser.error("--sustained-p90 requires --history")
+    if args.csv and not args.history:
+        parser.error("--csv requires --history")
+    if args.csv and args.sustained_p90 is not None:
+        parser.error("--csv cannot be combined with --sustained-p90")
 
     try:
         endpoint = (
@@ -230,12 +267,18 @@ def main():
         if args.baseline:
             with open(args.baseline, encoding="utf-8") as stream:
                 result = compare(analyze(json.load(stream)), result)
-        output = json.dumps(result, indent=2, sort_keys=True)
+        # Build the whole output before printing, so invalid history
+        # never leaves partial CSV (or JSON) on stdout.
+        output = (
+            history_csv(result)
+            if args.csv
+            else json.dumps(result, indent=2, sort_keys=True) + "\n"
+        )
         if args.save_input:
             with open(args.save_input, "x", encoding="utf-8") as stream:
                 json.dump(data, stream)
                 stream.write("\n")
-        print(output)
+        sys.stdout.write(output)
         breached = args.ceiling is not None and result["excess"]
         sustained = (
             args.sustained_p90 is not None and result["sustained_p90"]["runs"]
