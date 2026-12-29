@@ -149,6 +149,35 @@ The fixture is intentionally out of order and repeats ledger 10. Its base fee ch
 
 History mode is local-only and cannot be combined with `--baseline`, `--ceiling` or a network option. Without `--history`, the existing single-snapshot and baseline behavior is unchanged.
 
+## Alert on sustained p90 fee spikes
+
+Combine `--sustained-p90` with `--min-ledgers` in local history mode. A run contains only consecutive ledger numbers whose p90 is strictly above the ceiling. Missing p90 values, gaps, equality and lower values end a run. Qualifying runs are reported once, including inclusive endpoints, length and peak p90; exit status 2 indicates at least one run.
+
+```sh
+python3 report.py --history --sustained-p90 220 --min-ledgers 2 < fee-history.json
+```
+
+The fixture is unordered and repeats ledger 10 identically. After ordering and deduplication, ledgers 10–11 form one qualifying run with peak p90 260. The `sustained_p90` portion of the report is:
+
+```json
+{
+  "sustained_p90": {
+    "ceiling": 220,
+    "min_ledgers": 2,
+    "runs": [
+      {
+        "start_ledger": 10,
+        "end_ledger": 11,
+        "length": 2,
+        "peak_p90": 260
+      }
+    ]
+  }
+}
+```
+
+Both options are required and are rejected outside `--history`. This reports historical runs only; it does not poll or send notifications.
+
 ## Read Stellar Testnet
 
 ```sh

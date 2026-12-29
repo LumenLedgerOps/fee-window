@@ -95,6 +95,40 @@ def analyze_history(data):
     return {"history": history}
 
 
+def sustained_p90_runs(history, ceiling, min_ledgers):
+    limit = natural(ceiling)
+    if type(min_ledgers) is not int or min_ledgers < 1:
+        raise ValueError("minimum run length must be positive")
+
+    runs = []
+    active = []
+
+    def finish_run():
+        if len(active) >= min_ledgers:
+            runs.append(
+                {
+                    "start_ledger": active[0][0],
+                    "end_ledger": active[-1][0],
+                    "length": len(active),
+                    "peak_p90": max(value for _, value in active),
+                }
+            )
+        active.clear()
+
+    for entry in history:
+        ledger = entry["last_ledger"]
+        p90 = entry["percentiles"].get("p90")
+        charged = p90["charged"] if p90 is not None else None
+        if charged is not None and charged > limit:
+            if active and ledger != active[-1][0] + 1:
+                finish_run()
+            active.append((ledger, charged))
+        else:
+            finish_run()
+    finish_run()
+    return {"ceiling": limit, "min_ledgers": min_ledgers, "runs": runs}
+
+
 def check_ceiling(percentiles, ceiling):
     limit = natural(ceiling)
     return {
@@ -146,6 +180,18 @@ def main():
         metavar="STROOPS",
         help="exit 2 when a supported charged percentile exceeds the ceiling",
     )
+    parser.add_argument(
+        "--sustained-p90",
+        type=natural,
+        metavar="STROOPS",
+        help="alert on consecutive history ledgers with p90 above this ceiling",
+    )
+    parser.add_argument(
+        "--min-ledgers",
+        type=natural,
+        metavar="N",
+        help="minimum consecutive ledger run length for --sustained-p90",
+    )
     args = parser.parse_args()
     if args.baseline and args.ceiling is not None:
         parser.error("use --baseline and --ceiling separately")
@@ -156,6 +202,12 @@ def main():
         or args.ceiling is not None
     ):
         parser.error("--history uses local input and cannot be combined with these options")
+    if args.min_ledgers == 0:
+        parser.error("--min-ledgers must be positive")
+    if (args.sustained_p90 is None) != (args.min_ledgers is None):
+        parser.error("--sustained-p90 and --min-ledgers must be used together")
+    if args.sustained_p90 is not None and not args.history:
+        parser.error("--sustained-p90 requires --history")
 
     try:
         endpoint = (
@@ -169,6 +221,10 @@ def main():
             else fetch(endpoint)
         )
         result = analyze_history(data) if args.history else analyze(data)
+        if args.sustained_p90 is not None:
+            result["sustained_p90"] = sustained_p90_runs(
+                result["history"], args.sustained_p90, args.min_ledgers
+            )
         if args.ceiling is not None:
             result = check_ceiling(result, args.ceiling)
         if args.baseline:
@@ -180,7 +236,11 @@ def main():
                 json.dump(data, stream)
                 stream.write("\n")
         print(output)
-        return 2 if args.ceiling is not None and result["excess"] else 0
+        breached = args.ceiling is not None and result["excess"]
+        sustained = (
+            args.sustained_p90 is not None and result["sustained_p90"]["runs"]
+        )
+        return 2 if breached or sustained else 0
     except (OSError, KeyError, ValueError, TypeError, ArithmeticError) as error:
         print(f"Cannot process Horizon data: {error}", file=sys.stderr)
         return 1
